@@ -303,3 +303,88 @@ def delete_dataset(dataset_id: str) -> int:
     col = _get_collection()
     col.delete(ids=ids)
     return len(ids)
+
+
+def list_table_management() -> list[dict]:
+    """Return grouped table/document stats for admin management UI."""
+    col = _get_collection()
+    results = col.get(include=["metadatas"])
+    metas = results.get("metadatas", []) if results else []
+
+    grouped: dict[str, dict] = defaultdict(
+        lambda: {
+            "table_name": "",
+            "total_documents": 0,
+            "uploaded_documents": 0,
+            "sap_documents": 0,
+            "ai_enriched": 0,
+            "datasets": set(),
+            "last_upload_timestamp": 0,
+        }
+    )
+
+    for meta in metas:
+        if not meta:
+            continue
+
+        table_name = str(meta.get("table_name", "")).strip().upper()
+        if not table_name:
+            continue
+
+        group = grouped[table_name]
+        group["table_name"] = table_name
+        group["total_documents"] += 1
+
+        source = str(meta.get("ingestion_source", "sap-doc")).strip().lower()
+        if source == "uploaded":
+            group["uploaded_documents"] += 1
+        else:
+            group["sap_documents"] += 1
+
+        if str(meta.get("description_source", "")).startswith("ai-"):
+            group["ai_enriched"] += 1
+
+        dataset_id = str(meta.get("dataset_id", "")).strip()
+        if dataset_id and dataset_id != "sap-doc":
+            group["datasets"].add(dataset_id)
+
+        ts = int(meta.get("upload_timestamp", 0) or 0)
+        if ts > group["last_upload_timestamp"]:
+            group["last_upload_timestamp"] = ts
+
+    tables = []
+    for data in grouped.values():
+        tables.append(
+            {
+                "table_name": data["table_name"],
+                "total_documents": data["total_documents"],
+                "uploaded_documents": data["uploaded_documents"],
+                "sap_documents": data["sap_documents"],
+                "ai_enriched": data["ai_enriched"],
+                "datasets": sorted(list(data["datasets"])),
+                "last_upload_timestamp": data["last_upload_timestamp"],
+            }
+        )
+
+    tables.sort(key=lambda d: (d["table_name"]))
+    return tables
+
+
+def delete_table(table_name: str, ingestion_source: str | None = None) -> int:
+    """Delete indexed records by table name and optional source."""
+    table = table_name.strip().upper()
+    if not table:
+        return 0
+
+    col = _get_collection()
+    where: dict[str, str] = {"table_name": table}
+    if ingestion_source:
+        where["ingestion_source"] = ingestion_source
+
+    records = col.get(where=where)
+    ids = records.get("ids", []) if records else []
+    if not ids:
+        return 0
+
+    col.delete(ids=ids)
+    return len(ids)

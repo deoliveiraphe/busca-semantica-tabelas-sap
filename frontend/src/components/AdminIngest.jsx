@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import styles from './AdminIngest.module.css'
 import { fetchIngest, fetchTables } from '../api.js'
 import DatasetManager from './DatasetManager.jsx'
+import TableDocumentManager from './TableDocumentManager.jsx'
 
 export default function AdminIngest({ onClose }) {
-  const [activeTab, setActiveTab] = useState('ingest') // ingest | datasets
+  const [activeTab, setActiveTab] = useState('ingest') // ingest | datasets | management
   const [tablesInput, setTablesInput] = useState('')
   const [status, setStatus] = useState('idle') // idle, loading, success, error
   const [message, setMessage] = useState('')
@@ -74,6 +75,13 @@ export default function AdminIngest({ onClose }) {
           >
             Uploads CSV
           </button>
+          <button
+            className={`${styles.tabBtn} ${activeTab === 'management' ? styles.tabActive : ''}`}
+            onClick={() => setActiveTab('management')}
+            type="button"
+          >
+            Gestão Docs/Tabelas
+          </button>
         </div>
 
         <section className={styles.content}>
@@ -118,8 +126,10 @@ export default function AdminIngest({ onClose }) {
                 </div>
               </div>
             </>
-          ) : (
+          ) : activeTab === 'datasets' ? (
             <DatasetManager />
+          ) : (
+            <TableDocumentManager />
           )}
         </section>
       </div>

@@ -14,6 +14,7 @@ import os
 import sys
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -125,6 +126,23 @@ class DatasetDeleteResponse(BaseModel):
 class DatasetReprocessResponse(BaseModel):
     reprocessed: bool
     document_count: int
+
+
+class TableManagementInfo(BaseModel):
+    table_name: str
+    total_documents: int
+    uploaded_documents: int
+    sap_documents: int
+    ai_enriched: int
+    datasets: list[str]
+    last_upload_timestamp: int
+
+
+class TableDeleteResponse(BaseModel):
+    table_name: str
+    source: str
+    removed_documents: int
+    doc_count: int
 
 
 class SearchResult(BaseModel):
@@ -545,3 +563,33 @@ def reprocess_dataset(dataset_id: str) -> DatasetReprocessResponse:
         ids=ids,
     )
     return DatasetReprocessResponse(reprocessed=True, document_count=len(ids))
+
+
+@app.get("/management/tables", response_model=list[TableManagementInfo], tags=["ingest"])
+def management_tables() -> list[TableManagementInfo]:
+    """Return grouped table/document stats for administrative management."""
+    return [TableManagementInfo(**row) for row in search.list_table_management()]
+
+
+@app.delete("/management/tables/{table_name}", response_model=TableDeleteResponse, tags=["ingest"])
+def delete_table_records(
+    table_name: str,
+    source: Literal["all", "uploaded", "sap-doc"] = Query(
+        "all",
+        description="Delete scope by data source.",
+    ),
+) -> TableDeleteResponse:
+    """Delete indexed records for a table, optionally scoped by source."""
+    cleaned_name = table_name.strip().upper()
+    if not cleaned_name:
+        raise HTTPException(status_code=400, detail="table_name cannot be empty.")
+
+    ingestion_source = None if source == "all" else source
+    removed = search.delete_table(cleaned_name, ingestion_source=ingestion_source)
+
+    return TableDeleteResponse(
+        table_name=cleaned_name,
+        source=source,
+        removed_documents=removed,
+        doc_count=search.count(),
+    )

@@ -103,3 +103,30 @@ export async function reprocessDataset(datasetId) {
   if (!res.ok) throw new Error('Falha ao reprocessar dataset.')
   return res.json()
 }
+
+export async function fetchTableManagement() {
+  const res = await fetch(`${BASE_URL}/management/tables`)
+  if (!res.ok) throw new Error('Falha ao carregar gestão de tabelas.')
+  return res.json()
+}
+
+export async function deleteTableRecords(tableName, source = 'all') {
+  const params = new URLSearchParams({ source })
+  const res = await fetch(
+    `${BASE_URL}/management/tables/${encodeURIComponent(tableName)}?${params.toString()}`,
+    { method: 'DELETE' }
+  )
+
+  if (!res.ok) {
+    let detail = ''
+    try {
+      const data = await res.json()
+      detail = data?.detail || ''
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(detail ? `Falha ao remover tabela: ${detail}` : 'Falha ao remover tabela.')
+  }
+
+  return res.json()
+}
