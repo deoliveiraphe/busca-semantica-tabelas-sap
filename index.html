@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP Table Semantic Search</title>
+  <meta name="description" content="Interface de busca semântica para tabelas SAP. Encontre campos e tabelas a partir de descrições em linguagem natural." />
+
+  <style>
+    /* ─── Reset & Base ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0f1117;
+      --surface:     #1a1d27;
+      --surface-2:   #22263a;
+      --border:      #2a2d3a;
+      --accent:      #4f8ef7;
+      --accent-glow: rgba(79, 142, 247, 0.18);
+      --accent-dark: #3a6fd4;
+      --text:        #e2e6f0;
+      --text-muted:  #7a7f9a;
+      --text-sub:    #4e5370;
+      --green:       #3ecf8e;
+      --red:         #f56565;
+      --mono:        'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+      --sans:        'Inter', system-ui, -apple-system, sans-serif;
+      --radius:      10px;
+      --radius-sm:   6px;
+      --transition:  0.2s ease;
+    }
+
+    html { font-size: 15px; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ─── Topbar ────────────────────────────────────────────────────── */
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0 1.5rem;
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    #topbar .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    #topbar .logo .icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--accent), #7b5cfb);
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+
+    #topbar .logo span em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    #topbar .spacer { flex: 1; }
+
+    #health-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      transition: var(--transition);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-sub);
+      flex-shrink: 0;
+      transition: background var(--transition);
+    }
+    .status-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.offline { background: var(--red);   box-shadow: 0 0 6px var(--red);   }
+
+    #status-label { color: var(--text-muted); font-weight: 500; }
+    #status-label.online  { color: var(--green); }
+    #status-label.offline { color: var(--red); }
+
+    #doc-count {
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      padding-left: 0.75rem;
+    }
+
+    /* ─── Main layout ───────────────────────────────────────────────── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ─── Left panel ────────────────────────────────────────────────── */
+    #left-panel {
+      width: 40%;
+      min-width: 320px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    #search-area {
+      padding: 1.25rem 1.25rem 0;
+      flex-shrink: 0;
+    }
+
+    #search-form {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    #search-input {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-family: var(--sans);
+      padding: 0.6rem 0.9rem;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    #search-input::placeholder { color: var(--text-sub); }
+    #search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    #search-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: var(--sans);
+      padding: 0.6rem 1.1rem;
+      cursor: pointer;
+      transition: background var(--transition), opacity var(--transition), transform 0.1s;
+      white-space: nowrap;
+    }
+    #search-btn:hover:not(:disabled) { background: var(--accent-dark); }
+    #search-btn:active:not(:disabled) { transform: scale(0.97); }
+    #search-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* ─── Results list ──────────────────────────────────────────────── */
+    #results-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 1.25rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    /* scrollbar */
+    #results-container::-webkit-scrollbar { width: 6px; }
+    #results-container::-webkit-scrollbar-track { background: transparent; }
+    #results-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .results-header {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+      margin-bottom: 0.15rem;
+    }
+
+    /* Empty state */
+    #empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 1rem;
+      color: var(--text-sub);
+      text-align: center;
+      padding: 2rem;
+    }
+
+    #empty-state .empty-icon {
+      font-size: 2.8rem;
+      opacity: 0.35;
+    }
+
+    #empty-state p {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      max-width: 240px;
+    }
+
+    /* Error state */
+    #error-state {
+      display: none;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.85rem 1rem;
+      background: rgba(245, 101, 101, 0.1);
+      border: 1px solid rgba(245, 101, 101, 0.3);
+      border-radius: var(--radius-sm);
+      color: var(--red);
+      font-size: 0.83rem;
+    }
+
+    /* Result card */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      cursor: pointer;
+      transition: border-color var(--transition), background var(--transition), transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .result-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity var(--transition);
+      border-radius: 2px 0 0 2px;
+    }
+
+    .result-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+      transform: translateX(2px);
+    }
+    .result-card:hover::before { opacity: 1; }
+    .result-card.active {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+    .result-card.active::before { opacity: 1; }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .card-table {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .score-badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      padding: 0.15rem 0.55rem;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .card-field {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .card-desc {
+      font-size: 0.83rem;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* ─── Right panel ───────────────────────────────────────────────── */
+    #right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Empty detail state */
+    #detail-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 1.2rem;
+      color: var(--text-sub);
+      text-align: center;
+      padding: 2rem;
+    }
+
+    #detail-empty .empty-icon {
+      font-size: 3.5rem;
+      opacity: 0.2;
+    }
+
+    #detail-empty h3 { font-size: 1.05rem; font-weight: 600; color: var(--text-muted); }
+    #detail-empty p  { font-size: 0.85rem; max-width: 280px; line-height: 1.6; }
+
+    /* Detail content */
+    #detail-content {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #detail-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+
+    #detail-table-name {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    #detail-table-name .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    #detail-table-name .name {
+      font-family: var(--mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+
+    #detail-close {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1.1rem;
+      transition: background var(--transition), color var(--transition);
+      flex-shrink: 0;
+    }
+    #detail-close:hover { background: var(--border); color: var(--text); }
+
+    /* Loading spinner inside detail */
+    #detail-loading {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+      flex: 1;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Table */
+    #detail-table-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem 1.5rem;
+    }
+
+    #detail-table-wrap::-webkit-scrollbar { width: 6px; }
+    #detail-table-wrap::-webkit-scrollbar-track { background: transparent; }
+    #detail-table-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .fields-count {
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      margin-bottom: 1rem;
+    }
+
+    #fields-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    #fields-table thead th {
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    #fields-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background var(--transition);
+    }
+    #fields-table tbody tr:hover { background: var(--surface-2); }
+    #fields-table tbody tr:last-child { border-bottom: none; }
+
+    #fields-table tbody td {
+      padding: 0.6rem 0.75rem;
+      vertical-align: middle;
+      color: var(--text);
+    }
+
+    .td-field, .td-dt {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    .td-field { color: var(--accent); font-weight: 600; }
+    .td-dt    { color: var(--text-muted); }
+
+    .td-len {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      text-align: right;
+    }
+
+    /* Detail error */
+    #detail-error {
+      display: none;
+      margin: 1.25rem 1.5rem;
+      padding: 0.85rem 1rem;
+      background: rgba(245, 101, 101, 0.1);
+      border: 1px solid rgba(245, 101, 101, 0.3);
+      border-radius: var(--radius-sm);
+      color: var(--red);
+      font-size: 0.83rem;
+    }
+
+    /* ─── Responsive ────────────────────────────────────────────────── */
+    @media (max-width: 720px) {
+      body { overflow: auto; }
+      #main { flex-direction: column; overflow: auto; }
+      #left-panel { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      #right-panel { min-height: 60vh; }
+      #detail-content { display: flex; }
+    }
+
+    /* ─── Animations ────────────────────────────────────────────────── */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-card { animation: fadeSlideIn 0.22s ease both; }
+
+    /* stagger */
+    .result-card:nth-child(1)  { animation-delay: 0ms; }
+    .result-card:nth-child(2)  { animation-delay: 35ms; }
+    .result-card:nth-child(3)  { animation-delay: 70ms; }
+    .result-card:nth-child(4)  { animation-delay: 105ms; }
+    .result-card:nth-child(5)  { animation-delay: 140ms; }
+    .result-card:nth-child(6)  { animation-delay: 175ms; }
+    .result-card:nth-child(7)  { animation-delay: 210ms; }
+    .result-card:nth-child(8)  { animation-delay: 245ms; }
+    .result-card:nth-child(9)  { animation-delay: 280ms; }
+    .result-card:nth-child(10) { animation-delay: 315ms; }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    #detail-content.visible { animation: panelIn 0.28s ease both; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Topbar ──────────────────────────────────────────── -->
+  <header id="topbar" role="banner">
+    <div class="logo">
+      <div class="icon" aria-hidden="true">🔍</div>
+      <span>SAP Table <em>Semantic Search</em></span>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div id="health-badge" role="status" aria-live="polite">
+      <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+      <span id="status-label">verificando…</span>
+      <span id="doc-count" style="display:none"></span>
+    </div>
+  </header>
+
+  <!-- ── Main ───────────────────────────────────────────── -->
+  <main id="main">
+
+    <!-- Left panel -->
+    <section id="left-panel" aria-label="Busca e resultados">
+      <div id="search-area">
+        <form id="search-form" role="search" aria-label="Busca semântica">
+          <input
+            id="search-input"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="ex: tabela que guarda notificações de qualidade"
+            aria-label="Consulta de busca"
+          />
+          <button id="search-btn" type="submit" aria-label="Buscar">Buscar</button>
+        </form>
+      </div>
+
+      <div id="results-container" aria-live="polite" aria-atomic="false">
+        <div id="empty-state">
+          <div class="empty-icon" aria-hidden="true">🗂️</div>
+          <p>Digite uma busca para explorar as tabelas SAP</p>
+        </div>
+        <div id="error-state" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- Right panel -->
+    <section id="right-panel" aria-label="Detalhes da tabela">
+      <div id="detail-empty">
+        <div class="empty-icon" aria-hidden="true">📋</div>
+        <h3>Nenhuma tabela selecionada</h3>
+        <p>Clique em um resultado para ver todos os campos da tabela</p>
+      </div>
+
+      <div id="detail-content" role="region" aria-label="Detalhes da tabela selecionada">
+        <div id="detail-header">
+          <div id="detail-table-name">
+            <span class="label">Tabela SAP</span>
+            <span class="name" id="detail-name-text">—</span>
+          </div>
+          <button id="detail-close" aria-label="Fechar painel de detalhes" title="Fechar">✕</button>
+        </div>
+
+        <div id="detail-loading" role="status">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>Carregando campos…</span>
+        </div>
+
+        <div id="detail-error" role="alert"></div>
+
+        <div id="detail-table-wrap">
+          <p class="fields-count" id="fields-count"></p>
+          <table id="fields-table" aria-label="Campos da tabela">
+            <thead>
+              <tr>
+                <th scope="col">Campo</th>
+                <th scope="col">Tipo</th>
+                <th scope="col" style="text-align:right">Tam.</th>
+                <th scope="col">Descrição</th>
+              </tr>
+            </thead>
+            <tbody id="fields-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+<script>
+  /* ── Constants ──────────────────────────────────────────── */
+  const BASE = 'http://localhost:8000';
+
+  /* ── DOM refs ───────────────────────────────────────────── */
+  const statusDot    = document.getElementById('status-dot');
+  const statusLabel  = document.getElementById('status-label');
+  const docCount     = document.getElementById('doc-count');
+  const searchForm   = document.getElementById('search-form');
+  const searchInput  = document.getElementById('search-input');
+  const searchBtn    = document.getElementById('search-btn');
+  const resultsWrap  = document.getElementById('results-container');
+  const emptyState   = document.getElementById('empty-state');
+  const errorState   = document.getElementById('error-state');
+  const detailEmpty  = document.getElementById('detail-empty');
+  const detailContent= document.getElementById('detail-content');
+  const detailName   = document.getElementById('detail-name-text');
+  const detailLoading= document.getElementById('detail-loading');
+  const detailError  = document.getElementById('detail-error');
+  const detailWrap   = document.getElementById('detail-table-wrap');
+  const fieldsTbody  = document.getElementById('fields-tbody');
+  const fieldsCount  = document.getElementById('fields-count');
+  const detailClose  = document.getElementById('detail-close');
+
+  /* ── State ──────────────────────────────────────────────── */
+  let activeCard = null;
+
+  /* ────────────────────────────────────────────────────────
+     Health check
+  ──────────────────────────────────────────────────────── */
+  async function checkHealth() {
+    try {
+      const res  = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      statusDot.classList.add('online');
+      statusLabel.classList.add('online');
+      statusLabel.textContent = 'online';
+
+      if (typeof data.document_count === 'number') {
+        docCount.style.display = '';
+        docCount.textContent   = `${data.document_count.toLocaleString('pt-BR')} documentos indexados`;
+      }
+    } catch {
+      statusDot.classList.add('offline');
+      statusLabel.classList.add('offline');
+      statusLabel.textContent = 'offline';
+    }
+  }
+
+  /* ────────────────────────────────────────────────────────
+     Search
+  ──────────────────────────────────────────────────────── */
+  searchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const query = searchInput.value.trim();
+    if (!query) return;
+    await runSearch(query);
+  });
+
+  async function runSearch(query) {
+    /* Loading UI */
+    searchBtn.disabled    = true;
+    searchBtn.textContent = 'Buscando…';
+    errorState.style.display = 'none';
+    clearResults();
+    emptyState.style.display = 'none';
+
+    try {
+      const url = `${BASE}/search?q=${encodeURIComponent(query)}&top_k=10`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(`Erro na API: HTTP ${res.status}`);
+      const data = await res.json();
+
+      if (!Array.isArray(data) || data.length === 0) {
+        showEmptyResults();
+      } else {
+        renderResults(data);
+      }
+    } catch (err) {
+      showError(err.message || 'Não foi possível conectar à API.');
+    } finally {
+      searchBtn.disabled    = false;
+      searchBtn.textContent = 'Buscar';
+    }
+  }
+
+  /* ────────────────────────────────────────────────────────
+     Render helpers
+  ──────────────────────────────────────────────────────── */
+  function clearResults() {
+    document.querySelectorAll('.result-card').forEach(el => el.remove());
+    document.querySelectorAll('.results-header').forEach(el => el.remove());
+    activeCard = null;
+  }
+
+  function showEmptyResults() {
+    emptyState.style.display = 'flex';
+    const p = emptyState.querySelector('p');
+    p.textContent = 'Nenhum resultado encontrado para essa busca.';
+  }
+
+  function showError(msg) {
+    errorState.textContent  = `⚠ ${msg}`;
+    errorState.style.display = 'flex';
+  }
+
+  function renderResults(items) {
+    /* Sort by score descending (API should already do this, but just in case) */
+    const sorted = [...items].sort((a, b) => b.score - a.score);
+
+    const header = document.createElement('p');
+    header.className   = 'results-header';
+    header.textContent = `${sorted.length} resultado${sorted.length !== 1 ? 's' : ''}`;
+    resultsWrap.appendChild(header);
+
+    sorted.forEach((item) => {
+      const card = document.createElement('div');
+      card.className   = 'result-card';
+      card.tabIndex    = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Tabela ${item.table}, campo ${item.field}`);
+
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-table">${esc(item.table)}</span>
+          <span class="score-badge" title="Score de similaridade">${(+item.score).toFixed(2)}</span>
+        </div>
+        <span class="card-field">${esc(item.field)}</span>
+        <span class="card-desc">${esc(item.description)}</span>
+      `;
+
+      card.addEventListener('click',  () => selectCard(card, item.table));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectCard(card, item.table);
+        }
+      });
+
+      resultsWrap.appendChild(card);
+    });
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ────────────────────────────────────────────────────────
+     Card selection & table details
+  ──────────────────────────────────────────────────────── */
+  async function selectCard(card, tableName) {
+    if (activeCard) activeCard.classList.remove('active');
+    card.classList.add('active');
+    activeCard = card;
+
+    openDetailPanel(tableName);
+    await loadTableDetail(tableName);
+  }
+
+  function openDetailPanel(name) {
+    detailEmpty.style.display   = 'none';
+    detailContent.style.display = 'flex';
+    detailContent.classList.remove('visible');
+    void detailContent.offsetWidth; /* reflow to retrigger animation */
+    detailContent.classList.add('visible');
+    detailName.textContent = name;
+    detailError.style.display    = 'none';
+    detailWrap.style.display     = 'none';
+    detailLoading.style.display  = 'flex';
+    fieldsCount.textContent      = '';
+    fieldsTbody.innerHTML        = '';
+  }
+
+  async function loadTableDetail(name) {
+    try {
+      const url = `${BASE}/table/${encodeURIComponent(name)}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const fields = await res.json();
+
+      detailLoading.style.display = 'none';
+      detailWrap.style.display    = 'block';
+
+      fieldsCount.textContent = `${fields.length} campo${fields.length !== 1 ? 's' : ''} encontrado${fields.length !== 1 ? 's' : ''}`;
+
+      fieldsTbody.innerHTML = fields.map(f => `
+        <tr>
+          <td class="td-field">${esc(f.field)}</td>
+          <td class="td-dt">${esc(f.datatype)}</td>
+          <td class="td-len">${f.length ?? '—'}</td>
+          <td>${esc(f.description)}</td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      detailLoading.style.display = 'none';
+      detailError.textContent     = `⚠ Não foi possível carregar os campos: ${err.message}`;
+      detailError.style.display   = 'block';
+    }
+  }
+
+  /* ────────────────────────────────────────────────────────
+     Close detail panel
+  ──────────────────────────────────────────────────────── */
+  detailClose.addEventListener('click', closeDetail);
+
+  function closeDetail() {
+    detailContent.style.display = 'none';
+    detailContent.classList.remove('visible');
+    detailEmpty.style.display   = 'flex';
+    if (activeCard) {
+      activeCard.classList.remove('active');
+      activeCard = null;
+    }
+  }
+
+  /* ────────────────────────────────────────────────────────
+     Init
+  ──────────────────────────────────────────────────────── */
+  checkHealth();
+  searchInput.focus();
+</script>
+</body>
+</html>

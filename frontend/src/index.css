@@ -1,0 +1,55 @@
+/* ── Reset & Tokens ───────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:            #0f1117;
+  --surface:       #1a1d27;
+  --surface-2:     #22263a;
+  --surface-3:     #2a2e44;
+  --border:        #2a2d3a;
+  --border-2:      #353852;
+  --accent:        #4f8ef7;
+  --accent-hover:  #3a78e8;
+  --accent-glow:   rgba(79, 142, 247, 0.15);
+  --accent-glow-2: rgba(79, 142, 247, 0.08);
+  --purple:        #7b5cfb;
+  --green:         #3ecf8e;
+  --red:           #f56565;
+  --yellow:        #f6ad55;
+  --text:          #e2e6f0;
+  --text-muted:    #8891b0;
+  --text-sub:      #4e5370;
+  --mono:          'JetBrains Mono', monospace;
+  --sans:          'Inter', system-ui, sans-serif;
+  --radius:        10px;
+  --radius-sm:     6px;
+  --radius-xs:     4px;
+  --shadow:        0 4px 24px rgba(0,0,0,0.4);
+  --shadow-sm:     0 2px 8px rgba(0,0,0,0.3);
+  --transition:    0.18s ease;
+}
+
+html { font-size: 15px; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── App shell ────────────────────────────────────────────────── */
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Scrollbar ────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-2); }

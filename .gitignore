@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual envs
+.venv/
+venv/
+
+# Runtime data
+data/chroma/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Local samples
+SAP CCS/*.csv

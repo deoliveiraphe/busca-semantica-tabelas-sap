@@ -1,0 +1,35 @@
+services:
+  # ── ChromaDB vector store ──────────────────────────────────────────────────
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8001:8000" # Expose on 8001 to avoid conflict with app
+    volumes:
+      - ./data/chroma:/data
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+
+  # ── FastAPI app ────────────────────────────────────────────────────────────
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      # Keep startup and /search responsive under HF rate limits.
+      - EAGER_WARMUP=0
+      - EMBEDDER_ALLOW_REMOTE_DOWNLOAD=0
+      - EMBEDDER_RETRY_COOLDOWN_SECONDS=120
+    depends_on:
+      - chromadb
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: sync
+          path: ./app
+          target: /workspace/app
+        - action: sync
+          path: ./ingest
+          target: /workspace/ingest

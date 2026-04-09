@@ -1,0 +1,115 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.logoIcon {
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(79,142,247,0.3);
+}
+
+.logoText {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.logoAccent {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.spacer { flex: 1; }
+
+.healthBadge {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.32rem 0.9rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: 0.78rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-sub);
+  flex-shrink: 0;
+  transition: background var(--transition), box-shadow var(--transition);
+}
+
+.dotOnline {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+
+.dotOffline {
+  background: var(--red);
+  box-shadow: 0 0 6px var(--red);
+}
+
+.statusLabel {
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: color var(--transition);
+  text-transform: capitalize;
+}
+
+.labelOnline  { color: var(--green); }
+.labelOffline { color: var(--red); }
+
+.docCount {
+  color: var(--text-muted);
+  border-left: 1px solid var(--border);
+  padding-left: 0.65rem;
+}
+
+.actions {
+  display: flex;
+  margin-right: 1.25rem;
+}
+
+.adminBtn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.8rem;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.adminBtn:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--accent);
+}
