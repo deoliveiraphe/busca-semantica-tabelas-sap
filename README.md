@@ -1,13 +1,21 @@
-# SAP Table Semantic Search
+# Busca Semântica de Tabelas SAP
 
-Interface de busca semântica para tabelas e campos SAP com foco em linguagem de negócio.
+> Motor de busca semântica e RAG para documentação de tabelas e campos SAP com foco em linguagem de negócio, usando FastAPI, ChromaDB, HuggingFace e React.
 
-Stack principal:
-- IA semântica com sentence-transformers
-- Enriquecimento de descrições com IA (heurística + opcional LLM local)
-- Banco vetorial ChromaDB
-- API FastAPI
-- Frontend React/Vite
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?style=flat-square&logo=fastapi&logoColor=white)
+![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector_DB-FF6F00?style=flat-square)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green?style=flat-square)](LICENSE)
+
+## Stack Principal
+
+- **Busca semântica**: `sentence-transformers` (HuggingFace)
+- **Enriquecimento de descrições**: heurística + LLM local opcional
+- **Banco vetorial**: ChromaDB
+- **Backend**: FastAPI (containerizado com Docker)
+- **Frontend**: React + Vite
 
 ---
 
@@ -62,6 +70,13 @@ Com IA, o sistema:
 - Node.js 20+ (para o frontend)
 
 ---
+
+## Clonar o Repositório
+
+```bash
+git clone https://github.com/deoliveiraphe/busca-semantica-tabelas-sap.git
+cd busca-semantica-tabelas-sap
+```
 
 ## Subir o backend
 
@@ -189,3 +204,19 @@ Acesse: http://localhost:5173
 ├── docker-compose.yml
 └── requirements.txt
 ```
+
+---
+
+## Fluxo de Branches
+
+Este repositório adota o fluxo padrão com branches protegidas:
+
+- **`main`** — versão estável / produção (protegida contra push direto e force-push)
+- **`dev`** — branch de integração e desenvolvimento contínuo (protegida)
+- **`feat/*`**, **`fix/*`**, **`docs/*`**, **`chore/*`** — branches de trabalho criadas a partir de `dev` e integradas via Pull Request
+
+---
+
+## Licença
+
+Distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.

@@ -16,3 +16,11 @@ data/chroma/
 
 # Local samples
 SAP CCS/*.csv
+
+# Segurança e sistema (padronização)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+Thumbs.db
